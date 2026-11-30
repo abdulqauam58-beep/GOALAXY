@@ -5,7 +5,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Firebase.initializeApp(
     options: const FirebaseOptions(
       apiKey: 'AIzaSyBkuq_l0r6nBHH-azLdBOadYYfbdBsc-3Y',
@@ -15,12 +14,15 @@ Future<void> main() async {
       storageBucket: 'goalaxy-481e0.firebasestorage.app',
     ),
   );
-
   runApp(const GOALAXY());
 }
 
 final db = FirebaseFirestore.instance;
 final auth = FirebaseAuth.instance;
+
+const bg = Color(0xFF101018);
+const panel = Color(0xFF20202B);
+const green = Colors.green;
 
 class GOALAXY extends StatelessWidget {
   const GOALAXY({super.key});
@@ -31,9 +33,9 @@ class GOALAXY extends StatelessWidget {
       title: 'GOALAXY',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF101018),
+        scaffoldBackgroundColor: bg,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.green,
+          seedColor: green,
           brightness: Brightness.dark,
         ),
       ),
@@ -49,33 +51,25 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: auth.authStateChanges(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const LoadingPage();
+      builder: (context, s) {
+        if (s.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
-
-        if (snapshot.data == null) {
-          return const AuthPage();
-        }
-
-        return const MainPage();
+        return s.data == null ? const AuthPage() : const MainPage();
       },
     );
   }
 }
 
-class LoadingPage extends StatelessWidget {
-  const LoadingPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
-  }
+void message(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text)),
+  );
 }
 
-// LOGIN AND REGISTER
+// LOGIN
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
@@ -87,16 +81,12 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   final email = TextEditingController();
   final password = TextEditingController();
+  bool register = false;
   bool loading = false;
-  bool createAccount = false;
 
   Future<void> submit() async {
     if (email.text.trim().isEmpty || password.text.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter email and password (at least 6 characters).'),
-        ),
-      );
+      message(context, 'Enter a valid email and password.');
       return;
     }
 
@@ -105,33 +95,27 @@ class _AuthPageState extends State<AuthPage> {
     try {
       UserCredential result;
 
-      if (createAccount) {
+      if (register) {
         result = await auth.createUserWithEmailAndPassword(
           email: email.text.trim(),
-          password: password.text.trim(),
+          password: password.text,
         );
       } else {
         result = await auth.signInWithEmailAndPassword(
           email: email.text.trim(),
-          password: password.text.trim(),
+          password: password.text,
         );
       }
 
-      final user = result.user!;
-
-      await db.collection('users').doc(user.uid).set({
-        'uid': user.uid,
-        'email': user.email,
-        'name': user.email?.split('@').first ?? 'Football Fan',
+      final u = result.user!;
+      await db.collection('users').doc(u.uid).set({
+        'uid': u.uid,
+        'email': u.email,
+        'name': u.email!.split('@').first,
         'createdAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
-      }
+      if (mounted) message(context, 'Error: $e');
     }
 
     if (mounted) setState(() => loading = false);
@@ -152,15 +136,13 @@ class _AuthPageState extends State<AuthPage> {
           padding: const EdgeInsets.all(25),
           child: Column(
             children: [
-              const Icon(Icons.sports_soccer,
-                  color: Colors.green, size: 85),
-              const SizedBox(height: 10),
+              const Icon(Icons.sports_soccer, color: green, size: 90),
               const Text(
                 'GOALAXY',
                 style: TextStyle(
-                  fontSize: 35,
+                  color: green,
+                  fontSize: 36,
                   fontWeight: FontWeight.bold,
-                  color: Colors.green,
                 ),
               ),
               const Text('Global Football Community'),
@@ -170,7 +152,6 @@ class _AuthPageState extends State<AuthPage> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
                   labelText: 'Email',
-                  prefixIcon: Icon(Icons.email),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -180,7 +161,6 @@ class _AuthPageState extends State<AuthPage> {
                 obscureText: true,
                 decoration: const InputDecoration(
                   labelText: 'Password',
-                  prefixIcon: Icon(Icons.lock),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -192,18 +172,16 @@ class _AuthPageState extends State<AuthPage> {
                   child: Text(
                     loading
                         ? 'Please wait...'
-                        : createAccount
+                        : register
                             ? 'Create Account'
                             : 'Login',
                   ),
                 ),
               ),
               TextButton(
-                onPressed: () {
-                  setState(() => createAccount = !createAccount);
-                },
+                onPressed: () => setState(() => register = !register),
                 child: Text(
-                  createAccount
+                  register
                       ? 'Already have an account? Login'
                       : 'Create a new account',
                 ),
@@ -228,16 +206,16 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int selected = 0;
 
-  final pages = const [
-    HomePage(),
-    SearchPage(),
-    UploadPage(),
-    AlertsPage(),
-    ProfilePage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      const HomePage(),
+      const SearchPage(),
+      const UploadPage(),
+      const AlertsPage(),
+      const ProfilePage(),
+    ];
+
     return Scaffold(
       body: IndexedStack(
         index: selected,
@@ -246,38 +224,23 @@ class _MainPageState extends State<MainPage> {
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: selected,
         type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color(0xFF191923),
-        selectedItemColor: Colors.green,
+        backgroundColor: panel,
+        selectedItemColor: green,
         unselectedItemColor: Colors.grey,
-        onTap: (index) => setState(() => selected = index),
+        onTap: (i) => setState(() => selected = i),
         items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.search),
-            label: 'Search',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.add_circle),
-            label: 'Upload',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.notifications),
-            label: 'Alerts',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: 'Profile',
-          ),
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+          BottomNavigationBarItem(icon: Icon(Icons.search), label: 'Search'),
+          BottomNavigationBarItem(icon: Icon(Icons.add_circle), label: 'Upload'),
+          BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Alerts'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
     );
   }
 }
 
-// HOME PAGE
+// HOME FEED
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -288,52 +251,37 @@ class HomePage extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'GOALAXY ⚽',
-          style: TextStyle(
-            color: Colors.green,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: green, fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sports_soccer),
-            onPressed: () {},
+            icon: const Icon(Icons.chat),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ChatListPage()),
+            ),
           ),
         ],
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: db.collection('posts').snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
+        stream: db.collection('posts')
+            .orderBy('createdAt', descending: true)
+            .snapshots(),
+        builder: (context, s) {
+          if (s.hasError) {
             return const Center(child: Text('Could not load posts.'));
           }
-
-          if (!snapshot.hasData) {
+          if (!s.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-
-          final posts = snapshot.data!.docs.toList();
-
-          posts.sort((a, b) {
-            final at = a.data()['createdAt'] as Timestamp?;
-            final bt = b.data()['createdAt'] as Timestamp?;
-            return (bt?.millisecondsSinceEpoch ?? 0)
-                .compareTo(at?.millisecondsSinceEpoch ?? 0);
-          });
-
-          if (posts.isEmpty) {
+          if (s.data!.docs.isEmpty) {
             return const Center(
-              child: Text(
-                'Welcome to GOALAXY!\nBe the first to publish a post.',
-                textAlign: TextAlign.center,
-              ),
+              child: Text('Welcome to GOALAXY!\nPublish your first post.'),
             );
           }
 
-          return ListView.builder(
-            itemCount: posts.length,
-            itemBuilder: (context, index) {
-              return PostCard(post: posts[index]);
-            },
+          return ListView(
+            children: s.data!.docs.map((p) => PostCard(post: p)).toList(),
           );
         },
       ),
@@ -341,28 +289,23 @@ class HomePage extends StatelessWidget {
   }
 }
 
-// POST CARD AND LIKE
+// POST CARD
 
 class PostCard extends StatelessWidget {
   final QueryDocumentSnapshot<Map<String, dynamic>> post;
-
   const PostCard({super.key, required this.post});
 
-  Future<void> toggleLike() async {
+  Future<void> like() async {
     final uid = auth.currentUser!.uid;
-    final ref = db.collection('posts').doc(post.id);
+    final ref = post.reference;
     final data = post.data();
     final likes = List<String>.from(data['likes'] ?? []);
 
-    if (likes.contains(uid)) {
-      await ref.update({
-        'likes': FieldValue.arrayRemove([uid]),
-      });
-    } else {
-      await ref.update({
-        'likes': FieldValue.arrayUnion([uid]),
-      });
-    }
+    await ref.update({
+      'likes': likes.contains(uid)
+          ? FieldValue.arrayRemove([uid])
+          : FieldValue.arrayUnion([uid]),
+    });
   }
 
   @override
@@ -373,18 +316,18 @@ class PostCard extends StatelessWidget {
     final liked = likes.contains(uid);
 
     return Card(
+      color: panel,
       margin: const EdgeInsets.all(10),
-      color: const Color(0xFF20202B),
       child: Padding(
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 const CircleAvatar(
-                  backgroundColor: Colors.green,
-                  child: Icon(Icons.person, color: Colors.white),
+                  backgroundColor: green,
+                  child: Icon(Icons.person),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -393,20 +336,16 @@ class PostCard extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Icon(Icons.public, color: Colors.green),
+                const Icon(Icons.public, color: green),
               ],
             ),
-            const SizedBox(height: 18),
-            Text(
-              data['text'] ?? '',
-              style: const TextStyle(fontSize: 17),
-            ),
             const SizedBox(height: 15),
+            Text(data['text'] ?? '', style: const TextStyle(fontSize: 17)),
             const Divider(),
             Row(
               children: [
                 IconButton(
-                  onPressed: toggleLike,
+                  onPressed: like,
                   icon: Icon(
                     liked ? Icons.favorite : Icons.favorite_border,
                     color: liked ? Colors.red : Colors.white,
@@ -414,9 +353,16 @@ class PostCard extends StatelessWidget {
                 ),
                 Text('${likes.length} Likes'),
                 const Spacer(),
-                const Icon(Icons.sports_soccer, color: Colors.green),
-                const SizedBox(width: 5),
-                const Text('GOALAXY'),
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CommentsPage(postId: post.id),
+                    ),
+                  ),
+                  icon: const Icon(Icons.comment),
+                  label: const Text('Comments'),
+                ),
               ],
             ),
           ],
@@ -426,7 +372,102 @@ class PostCard extends StatelessWidget {
   }
 }
 
-// SEARCH PAGE
+// COMMENTS
+
+class CommentsPage extends StatefulWidget {
+  final String postId;
+  const CommentsPage({super.key, required this.postId});
+
+  @override
+  State<CommentsPage> createState() => _CommentsPageState();
+}
+
+class _CommentsPageState extends State<CommentsPage> {
+  final controller = TextEditingController();
+
+  Future<void> send() async {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+
+    final u = auth.currentUser!;
+    final profile = await db.collection('users').doc(u.uid).get();
+
+    await db.collection('posts')
+        .doc(widget.postId)
+        .collection('comments')
+        .add({
+      'text': text,
+      'uid': u.uid,
+      'name': profile.data()?['name'] ?? 'Football Fan',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    controller.clear();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Comments')),
+      body: Column(
+        children: [
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: db.collection('posts')
+                  .doc(widget.postId)
+                  .collection('comments')
+                  .orderBy('createdAt')
+                  .snapshots(),
+              builder: (context, s) {
+                if (!s.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return ListView(
+                  children: s.data!.docs.map((d) {
+                    final x = d.data();
+                    return ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.person)),
+                      title: Text(x['name'] ?? 'User'),
+                      subtitle: Text(x['text'] ?? ''),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: const InputDecoration(
+                      hintText: 'Write a comment...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: send,
+                  icon: const Icon(Icons.send, color: green),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// SEARCH
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -436,27 +477,27 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
-  final search = TextEditingController();
+  final controller = TextEditingController();
 
   @override
   void dispose() {
-    search.dispose();
+    controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Search Football Fans')),
+      appBar: AppBar(title: const Text('Search People')),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              controller: search,
+              controller: controller,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
-                hintText: 'Search by name or email...',
+                hintText: 'Search by name...',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
@@ -465,36 +506,23 @@ class _SearchPageState extends State<SearchPage> {
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: db.collection('users').limit(100).snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
+              builder: (context, s) {
+                if (!s.hasData) {
+                  return const Center(child: CircularProgressIndicator());
                 }
 
                 final uid = auth.currentUser!.uid;
-                final term = search.text.toLowerCase();
+                final term = controller.text.toLowerCase();
 
-                final users = snapshot.data!.docs.where((doc) {
-                  if (doc.id == uid) return false;
-                  final data = doc.data();
-                  final name =
-                      (data['name'] ?? '').toString().toLowerCase();
-                  final email =
-                      (data['email'] ?? '').toString().toLowerCase();
-
-                  return name.contains(term) || email.contains(term);
+                final users = s.data!.docs.where((d) {
+                  if (d.id == uid) return false;
+                  final data = d.data();
+                  final name = (data['name'] ?? '').toString().toLowerCase();
+                  return name.contains(term);
                 }).toList();
 
-                if (users.isEmpty) {
-                  return const Center(child: Text('No users found.'));
-                }
-
-                return ListView.builder(
-                  itemCount: users.length,
-                  itemBuilder: (context, index) {
-                    return UserTile(user: users[index]);
-                  },
+                return ListView(
+                  children: users.map((u) => UserTile(user: u)).toList(),
                 );
               },
             ),
@@ -505,31 +533,23 @@ class _SearchPageState extends State<SearchPage> {
   }
 }
 
-// USER AND FOLLOW BUTTON
+// FOLLOW AND BLOCK
 
 class UserTile extends StatelessWidget {
   final QueryDocumentSnapshot<Map<String, dynamic>> user;
-
   const UserTile({super.key, required this.user});
 
-  Future<void> toggleFollow(bool following) async {
+  Future<void> follow(bool following) async {
     final uid = auth.currentUser!.uid;
     final target = user.id;
 
-    final ref = db
-        .collection('users')
-        .doc(uid)
-        .collection('following')
-        .doc(target);
+    final ref = db.collection('users').doc(uid)
+        .collection('following').doc(target);
 
     if (following) {
       await ref.delete();
     } else {
-      await ref.set({
-        'uid': target,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-
+      await ref.set({'uid': target, 'createdAt': FieldValue.serverTimestamp()});
       await db.collection('alerts').add({
         'recipientId': target,
         'senderId': uid,
@@ -539,38 +559,46 @@ class UserTile extends StatelessWidget {
     }
   }
 
+  Future<void> block() async {
+    await db.collection('users')
+        .doc(auth.currentUser!.uid)
+        .collection('blocked')
+        .doc(user.id)
+        .set({'uid': user.id, 'createdAt': FieldValue.serverTimestamp()});
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = auth.currentUser!.uid;
-    final followRef = db
-        .collection('users')
-        .doc(uid)
-        .collection('following')
-        .doc(user.id);
+    final ref = db.collection('users').doc(uid)
+        .collection('following').doc(user.id);
 
     return ListTile(
       leading: const CircleAvatar(
-        backgroundColor: Colors.green,
+        backgroundColor: green,
         child: Icon(Icons.person),
       ),
       title: Text(user.data()['name'] ?? 'Football Fan'),
       subtitle: Text(user.data()['email'] ?? ''),
       trailing: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: followRef.snapshots(),
-        builder: (context, snapshot) {
-          final following = snapshot.data?.exists ?? false;
-
+        stream: ref.snapshots(),
+        builder: (context, s) {
+          final following = s.data?.exists ?? false;
           return ElevatedButton(
-            onPressed: () => toggleFollow(following),
+            onPressed: () => follow(following),
             child: Text(following ? 'Following' : 'Follow'),
           );
         },
       ),
+      onLongPress: () async {
+        await block();
+        if (context.mounted) message(context, 'User blocked.');
+      },
     );
   }
 }
 
-// UPLOAD PAGE
+// UPLOAD TEXT POST
 
 class UploadPage extends StatefulWidget {
   const UploadPage({super.key});
@@ -585,41 +613,29 @@ class _UploadPageState extends State<UploadPage> {
 
   Future<void> publish() async {
     final text = controller.text.trim();
-
     if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Write something first.')),
-      );
+      message(context, 'Write something first.');
       return;
     }
 
     setState(() => loading = true);
 
     try {
-      final user = auth.currentUser!;
-      final profile = await db.collection('users').doc(user.uid).get();
+      final u = auth.currentUser!;
+      final profile = await db.collection('users').doc(u.uid).get();
 
       await db.collection('posts').add({
         'text': text,
-        'authorId': user.uid,
+        'authorId': u.uid,
         'authorName': profile.data()?['name'] ?? 'Football Fan',
         'likes': <String>[],
         'createdAt': FieldValue.serverTimestamp(),
       });
 
       controller.clear();
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Post published successfully!')),
-      );
+      if (mounted) message(context, 'Post published!');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Upload error: $e')),
-        );
-      }
+      if (mounted) message(context, 'Error: $e');
     }
 
     if (mounted) setState(() => loading = false);
@@ -634,7 +650,7 @@ class _UploadPageState extends State<UploadPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create a GOALAXY Post')),
+      appBar: AppBar(title: const Text('Create GOALAXY Post')),
       body: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -653,14 +669,12 @@ class _UploadPageState extends State<UploadPage> {
               child: ElevatedButton.icon(
                 onPressed: loading ? null : publish,
                 icon: const Icon(Icons.publish),
-                label: Text(
-                  loading ? 'Publishing...' : 'Publish Post',
-                ),
+                label: Text(loading ? 'Publishing...' : 'Publish'),
               ),
             ),
             const SizedBox(height: 15),
             const Text(
-              'Text posts are available. Video upload needs additional setup.',
+              'Video upload and Live need additional media services.',
               textAlign: TextAlign.center,
             ),
           ],
@@ -670,7 +684,7 @@ class _UploadPageState extends State<UploadPage> {
   }
 }
 
-// ALERTS PAGE
+// NOTIFICATIONS
 
 class AlertsPage extends StatelessWidget {
   const AlertsPage({super.key});
@@ -682,38 +696,23 @@ class AlertsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: db
-            .collection('alerts')
+        stream: db.collection('alerts')
             .where('recipientId', isEqualTo: uid)
             .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const Center(child: Text('Could not load alerts.'));
-          }
-
-          if (!snapshot.hasData) {
+        builder: (context, s) {
+          if (!s.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-
-          final alerts = snapshot.data!.docs;
-
-          if (alerts.isEmpty) {
+          if (s.data!.docs.isEmpty) {
             return const Center(child: Text('No notifications yet.'));
           }
-
-          return ListView.builder(
-            itemCount: alerts.length,
-            itemBuilder: (context, index) {
-              final data = alerts[index].data();
-
+          return ListView(
+            children: s.data!.docs.map((d) {
               return ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.notifications),
-                ),
-                title: Text(data['message'] ?? 'New notification'),
-                subtitle: const Text('GOALAXY'),
+                leading: const Icon(Icons.notifications, color: green),
+                title: Text(d.data()['message'] ?? 'New notification'),
               );
-            },
+            }).toList(),
           );
         },
       ),
@@ -721,7 +720,158 @@ class AlertsPage extends StatelessWidget {
   }
 }
 
-// PROFILE PAGE
+// CHAT LIST
+
+class ChatListPage extends StatelessWidget {
+  const ChatListPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = auth.currentUser!.uid;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Messages')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: db.collection('users').limit(100).snapshots(),
+        builder: (context, s) {
+          if (!s.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final users = s.data!.docs.where((d) => d.id != uid).toList();
+
+          return ListView(
+            children: users.map((u) {
+              return ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.person)),
+                title: Text(u.data()['name'] ?? 'User'),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChatPage(
+                      otherId: u.id,
+                      otherName: u.data()['name'] ?? 'User',
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// PRIVATE CHAT
+
+class ChatPage extends StatefulWidget {
+  final String otherId;
+  final String otherName;
+
+  const ChatPage({
+    super.key,
+    required this.otherId,
+    required this.otherName,
+  });
+
+  @override
+  State<ChatPage> createState() => _ChatPageState();
+}
+
+class _ChatPageState extends State<ChatPage> {
+  final controller = TextEditingController();
+
+  String get chatId {
+    final ids = [auth.currentUser!.uid, widget.otherId]..sort();
+    return '${ids[0]}_${ids[1]}';
+  }
+
+  Future<void> send() async {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+
+    final uid = auth.currentUser!.uid;
+
+    await db.collection('chats').doc(chatId)
+        .collection('messages').add({
+      'senderId': uid,
+      'text': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    controller.clear();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.otherName)),
+      body: Column(
+        children: [
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: db.collection('chats').doc(chatId)
+                  .collection('messages')
+                  .orderBy('createdAt')
+                  .snapshots(),
+              builder: (context, s) {
+                if (!s.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return ListView(
+                  children: s.data!.docs.map((d) {
+                    final data = d.data();
+                    final mine = data['senderId'] == auth.currentUser!.uid;
+                    return Align(
+                      alignment: mine
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: Card(
+                        color: mine ? Colors.green.shade800 : panel,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(data['text'] ?? ''),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: const InputDecoration(
+                      hintText: 'Message...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: send,
+                  icon: const Icon(Icons.send, color: green),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// PROFILE
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -731,48 +881,50 @@ class ProfilePage extends StatelessWidget {
     final user = auth.currentUser!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Profile')),
+      appBar: AppBar(
+        title: const Text('My Profile'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.chat),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ChatListPage()),
+            ),
+          ),
+        ],
+      ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('users').doc(user.uid).snapshots(),
-        builder: (context, snapshot) {
-          final data = snapshot.data?.data() ?? {};
+        builder: (context, s) {
+          final data = s.data?.data() ?? {};
 
           return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(25),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircleAvatar(
-                    radius: 48,
-                    backgroundColor: Colors.green,
-                    child: Icon(Icons.person, size: 55),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const CircleAvatar(
+                  radius: 50,
+                  backgroundColor: green,
+                  child: Icon(Icons.person, size: 55),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  data['name'] ?? 'Football Fan',
+                  style: const TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    data['name'] ?? 'Football Fan',
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(user.email ?? ''),
-                  const SizedBox(height: 25),
-                  const Text(
-                    'Welcome to the GOALAXY football community!',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 30),
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      await auth.signOut();
-                    },
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Logout'),
-                  ),
-                ],
-              ),
+                ),
+                Text(user.email ?? ''),
+                const SizedBox(height: 25),
+                const Text('Welcome to GOALAXY!'),
+                const SizedBox(height: 25),
+                ElevatedButton.icon(
+                  onPressed: () => auth.signOut(),
+                  icon: const Icon(Icons.logout),
+                  label: const Text('Logout'),
+                ),
+              ],
             ),
           );
         },
