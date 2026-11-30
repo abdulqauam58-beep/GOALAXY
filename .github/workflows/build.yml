@@ -1,8 +1,9 @@
-name: Build GOALAXY Android
+name: Build GOALAXY APK
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -10,18 +11,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Get GOALAXY Code
+        uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
 
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Create Android Project
         run: |
-          cp lib/main.dart /tmp/main.dart
-          flutter create . --project-name goalaxy --org com.goalaxy.newapp
-          cp /tmp/main.dart lib/main.dart
-          cp google-services.json android/app/google-services.json
+          flutter create . --project-name goalaxy --org com.goalaxy
+
+      - name: Install Packages
+        run: flutter pub get
 
       - name: Build APK
         run: flutter build apk --release
@@ -29,7 +38,7 @@ jobs:
       - name: Build App Bundle
         run: flutter build appbundle --release
 
-      - name: Upload APK and AAB
+      - name: Save GOALAXY Files
         uses: actions/upload-artifact@v4
         with:
           name: GOALAXY-RELEASE
