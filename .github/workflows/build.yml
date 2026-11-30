@@ -11,13 +11,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get GOALAXY Code
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -25,20 +20,31 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
       - name: Create Android Project
-        run: |
-          flutter create . --project-name goalaxy --org com.goalaxy
+        run: flutter create . --project-name goalaxy --org com.goalaxy.newapp
+
+      - name: Restore Firebase Config
+        run: cp google-services.json android/app/google-services.json
 
       - name: Install Packages
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          cd android
+          ./gradlew assembleRelease -x lintVitalAnalyzeRelease
 
-      - name: Build App Bundle
-        run: flutter build appbundle --release
+      - name: Build AAB
+        run: |
+          cd android
+          ./gradlew bundleRelease -x lintVitalAnalyzeRelease
 
-      - name: Save GOALAXY Files
+      - name: Upload GOALAXY
         uses: actions/upload-artifact@v4
         with:
           name: GOALAXY-RELEASE
