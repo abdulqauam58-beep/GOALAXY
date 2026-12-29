@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MR. LALO AI</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#080d0b;
+color:white;
+font-family:Arial,sans-serif;
+}
+header{
+background:#101a15;
+padding:20px;
+text-align:center;
+border-bottom:1px solid #16d879;
+}
+header h1{
+color:#16e887;
+margin:0;
+}
+header p{color:#aaa}
+#chat{
+height:72vh;
+overflow-y:auto;
+padding:15px;
+}
+.message{
+padding:13px;
+margin:10px 0;
+border-radius:12px;
+max-width:85%;
+line-height:1.5;
+}
+.user{
+background:#087d49;
+margin-left:auto;
+}
+.bot{
+background:#17251e;
+margin-right:auto;
+}
+footer{
+position:fixed;
+bottom:0;
+width:100%;
+padding:12px;
+background:#101a15;
+display:flex;
+gap:8px;
+}
+input{
+flex:1;
+padding:14px;
+border-radius:12px;
+border:none;
+background:#24332b;
+color:white;
+font-size:16px;
+}
+button{
+background:#13d879;
+border:none;
+border-radius:12px;
+padding:12px 17px;
+font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>MR. LALO AI 🤖</h1>
+<p>Your Smart AI Assistant</p>
+</header>
+
+<div id="chat">
+<div class="message bot">
+سلام! زه MR. LALO AI یم. څه مرسته درسره وکړم؟
+</div>
+</div>
+
+<footer>
+<input id="input" placeholder="Write your message...">
+<button onclick="send()">SEND</button>
+</footer>
+
+<script>
+function send(){
+let input=document.getElementById("input");
+let chat=document.getElementById("chat");
+let message=input.value.trim();
+
+if(!message)return;
+
+chat.innerHTML+=`<div class="message user">${escapeHTML(message)}</div>`;
+input.value="";
+
+chat.innerHTML+=`<div class="message bot">سلام! ستا پیغام مې ترلاسه کړ. د هوښیار AI ځوابونو لپاره باید AI خدمت سره ونښلول شم.</div>`;
+
+chat.scrollTop=chat.scrollHeight;
+}
+
+function escapeHTML(text){
+let div=document.createElement("div");
+div.textContent=text;
+return div.innerHTML;
+}
+</script>
+
+</body>
+</html>
